@@ -1,0 +1,132 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-code",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5ee339ed-b34f-4ed9-ab94-db95b3cf7ae3",
+      "name": "Webhook",
+      "webhookId": "18678b23-da3e-4cc2-92e8-8739b2eeb0eb"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Sen uzman bir kıdemli Front-End geliştiricisisin.\nKullanıcının istediği proje gereksinimi:\n{{ $json.body.prompt }}\n\nGörevin:\n1. İstenen arayüzü modern, şık ve eksiksiz olarak HTML, CSS ve JavaScript kodlarıyla tasarlamak.\n2. Tasarımda modern fontlar, estetik renk paletleri ve responsive (mobil uyumlu) flexbox/grid kullan.\n3. Kodları çalışmaya hazır, tam fonksiyonel yaz.\n4. Çıktıyı kesinlikle Markdown bloğu (```json vs.) OLMADAN, doğrudan saf bir JSON objesi olarak şu yapıda ver:\n{\n  \"summary\": \"Projenin ne olduğuna dair 1 cümlelik teknik özet\",\n  \"html\": \"<body> etiketleri arasındaki temiz HTML kodu (örneğin header, main, butonlar)\",\n  \"css\": \"Tüm stilleri içeren temiz CSS kodu\",\n  \"js\": \"Tüm etkileşimleri, tıklama olaylarını içeren temiz Vanilla JS kodu\"\n}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "82b9e633-484a-43ca-81e8-79383e7974c9",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gfO1P5SwmhVXmEI4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawData = $input.first().json;\nlet text = rawData.content?.parts?.[0]?.text || rawData.text || rawData.response || \"\";\n\n// Markdown etiketlerini ve baştaki/sondaki fazlalıkları temizle\ntext = text.replace(/```json/gi, '').replace(/```/g, '').trim();\n\nlet parsed = {};\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  // JSON parse edilemezse veya escape karakterleri ham geldiyse temizle\n  parsed = {\n    summary: \"Arayüz oluşturuldu.\",\n    html: text,\n    css: \"\",\n    js: \"\"\n  };\n}\n\n// \\n string kaçışlarını gerçek satır sonuna çevirip ham '\\n' yazılarını temizliyoruz\nlet cleanHtml = (parsed.html || \"\").replace(/\\\\n/g, '\\n');\nlet cleanCss = (parsed.css || \"\").replace(/\\\\n/g, '\\n');\nlet cleanJs = (parsed.js || \"\").replace(/\\\\n/g, '\\n');\n\n// Canlı iframe önizlemesi için CSS ve JS'i eksiksiz gömen paket\nconst full_bundle = `<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Canlı Önizleme</title>\n  <style>\n    ${cleanCss}\n  </style>\n</head>\n<body>\n  ${cleanHtml}\n  <script>\n    ${cleanJs}\n  <\\/script>\n</body>\n</html>`;\n\nreturn {\n  json: {\n    success: true,\n    summary: parsed.summary || \"Prototip hazırlandı.\",\n    html: cleanHtml,\n    css: cleanCss,\n    js: cleanJs,\n    full_bundle: full_bundle\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        0
+      ],
+      "id": "f5238f51-b68d-4f4c-85fa-6222bea8ea12",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        816,
+        0
+      ],
+      "id": "283fd9be-fd18-4bd2-a2e7-af678f97d762",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "98d18d53-2f12-4622-83bc-ebb81ec275b3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "060c732751960dfee49310db4a9061ffb2752cf0405d718ba34d2e52e2086b84"
+  },
+  "nodeGroups": [],
+  "id": "hKOfhY63MwH4LAAo",
+  "tags": []
+}

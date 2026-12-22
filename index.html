@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StellaCode — Akıllı Kod Üretici</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+
+    <!-- Sol Panel -->
+    <aside class="sidebar">
+      <div class="brand">
+        <h2>☀️ Stella AI</h2>
+        <p>Doğal dilden canlı web arayüzü üretimi</p>
+      </div>
+
+      <div class="form-group">
+        <div class="label-row">
+          <label for="promptInput" id="promptLabel">Nasıl bir web arayüzü istiyorsunuz?</label>
+          <span id="charCount" class="char-count">0 / 2000</span>
+        </div>
+        <textarea id="promptInput" rows="6" placeholder="Örnek: Koyu temalı, menü kartları olan ve sepete ekle butonu bulunan modern bir kahve dükkanı sayfası..."></textarea>
+        <div class="chips" id="exampleChips">
+          <button class="chip" data-prompt="Fotoğrafçı için galeri bölümü, hakkımda kısmı ve iletişim formu olan şık bir portfolyo sitesi">📸 Portfolyo</button>
+          <button class="chip" data-prompt="Kategorilere ayrılmış menüsü, fiyatları ve sepete ekle butonu olan bir restoran sayfası">🍝 Restoran</button>
+          <button class="chip" data-prompt="E-posta ve şifre alanları, beni hatırla seçeneği ve doğrulama mesajları olan bir giriş ekranı">🔐 Giriş Ekranı</button>
+          <button class="chip" data-prompt="Görev ekleme, tamamlandı işaretleme, silme ve filtreleme özellikleri olan bir yapılacaklar uygulaması">✅ To-Do</button>
+          <button class="chip" data-prompt="Satış grafikleri, istatistik kartları ve son siparişler tablosu olan bir yönetim paneli">📊 Dashboard</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group grow">
+          <label for="styleSelect">Tasarım stili</label>
+          <select id="styleSelect">
+            <option value="">Otomatik</option>
+            <option value="minimal, bol beyaz alan, sade tipografi">Minimal</option>
+            <option value="glassmorphism, buzlu cam kartlar, yumuşak gradyan arka plan">Glassmorphism</option>
+            <option value="neon, koyu arka plan, parlayan vurgu renkleri">Neon / Koyu</option>
+            <option value="kurumsal, güven veren mavi tonlar, düzenli ızgara">Kurumsal</option>
+            <option value="eğlenceli, canlı renkler, yuvarlak köşeler, mikro animasyonlar">Eğlenceli</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="toggle" id="reviseToggleWrap" title="Önce bir arayüz üretin">
+        <input type="checkbox" id="reviseToggle" disabled>
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-text">Mevcut tasarımı düzenle</span>
+      </label>
+
+      <div class="btn-row">
+        <button id="generateBtn" class="primary-btn">
+          <span class="spinner hidden" id="btnSpinner"></span>
+          <span class="btn-text" id="btnText">⚙️ Arayüzü ve Kodları Üret</span>
+        </button>
+        <button id="cancelBtn" class="ghost-btn hidden" title="İsteği iptal et">✖</button>
+      </div>
+      <p class="hint">İpucu: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> ile de üretebilirsiniz.</p>
+
+      <div id="statusBox" class="status-box hidden">
+        <p id="statusMsg"></p>
+        <span id="statusTimer" class="status-timer"></span>
+      </div>
+
+      <div class="history">
+        <div class="history-header">
+          <h3>🕘 Geçmiş</h3>
+          <button id="clearHistoryBtn" class="link-btn">Temizle</button>
+        </div>
+        <ul id="historyList" class="history-list"></ul>
+      </div>
+    </aside>
+
+    <!-- Sağ Panel -->
+    <main class="main-content">
+      <div class="tabs-header">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="preview">👁️ Önizleme</button>
+          <button class="tab-btn" data-tab="html">📄 HTML</button>
+          <button class="tab-btn" data-tab="css">🎨 CSS</button>
+          <button class="tab-btn" data-tab="js">⚡ JS</button>
+        </div>
+
+        <div class="device-toggle" id="deviceToggle">
+          <button class="device-btn active" data-width="100%" title="Masaüstü">🖥️</button>
+          <button class="device-btn" data-width="768px" title="Tablet">📱</button>
+          <button class="device-btn" data-width="375px" title="Mobil">📲</button>
+        </div>
+
+        <div class="actions">
+          <button id="copyBtn" class="secondary-btn" disabled>📋 Kopyala</button>
+          <button id="downloadBtn" class="secondary-btn" disabled>📥 HTML</button>
+          <button id="zipBtn" class="secondary-btn" disabled>🗜️ ZIP</button>
+          <button id="vscodeBtn" class="secondary-btn vscode" disabled>💻 VS Code'da Aç</button>
+        </div>
+      </div>
+
+      <div class="tab-content-area">
+        <div id="previewPane" class="tab-pane active">
+          <div class="preview-stage">
+            <div id="emptyState" class="empty-state">
+              <div class="empty-icon">✨</div>
+              <h3>Henüz bir arayüz yok</h3>
+              <p>Sol taraftan ne istediğinizi yazın ya da hazır örneklerden birini seçin.</p>
+            </div>
+            <iframe id="previewFrame" title="Canlı Önizleme" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+          </div>
+        </div>
+        <div id="htmlPane" class="tab-pane"><pre><code id="htmlCode" class="language-xml">&lt;!-- HTML kodları burada görünecek --&gt;</code></pre></div>
+        <div id="cssPane" class="tab-pane"><pre><code id="cssCode" class="language-css">/* CSS kodları burada görünecek */</code></pre></div>
+        <div id="jsPane" class="tab-pane"><pre><code id="jsCode" class="language-javascript">// JavaScript kodları burada görünecek</code></pre></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

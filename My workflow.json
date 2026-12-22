@@ -1,0 +1,259 @@
+{
+  "name": "StellaCode - Kod Üretici",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-code",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5ee339ed-b34f-4ed9-ab94-db95b3cf7ae3",
+      "name": "Webhook",
+      "webhookId": "18678b23-da3e-4cc2-92e8-8739b2eeb0eb"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Sen uzman bir kıdemli Front-End geliştiricisisin.\n\n{{ $json.body.previous ? \"MEVCUT KOD (bunu temel al; yalnızca istenen değişikliği yap, geri kalan tasarımı ve işlevleri koru):\\n--- HTML ---\\n\" + $json.body.previous.html + \"\\n--- CSS ---\\n\" + $json.body.previous.css + \"\\n--- JS ---\\n\" + $json.body.previous.js + \"\\n\\nİSTENEN DEĞİŞİKLİK:\\n\" : \"PROJE GEREKSİNİMİ:\\n\" }}{{ $json.body.prompt }}\n\n{{ $json.body.style ? \"Tasarım stili: \" + $json.body.style : \"Tasarım stili: modern ve sade\" }}\n\nKurallar:\n1. Arayüzü modern, şık ve eksiksiz olarak HTML, CSS ve Vanilla JavaScript ile yaz.\n2. Modern fontlar (Google Fonts @import kullanılabilir), uyumlu bir renk paleti ve mobil uyumlu flexbox/grid kullan.\n3. Kodlar çalışmaya hazır ve tam işlevli olsun; boş fonksiyon veya \"buraya kod gelecek\" gibi yer tutucular bırakma.\n4. Görseller için https://picsum.photos veya emoji/SVG kullan.\n5. Çıktıyı Markdown bloğu OLMADAN, yalnızca şu yapıda saf bir JSON objesi olarak ver:\n{\n  \"summary\": \"Projenin ne olduğuna dair 1 cümlelik özet\",\n  \"html\": \"<body> etiketleri arasındaki HTML kodu\",\n  \"css\": \"Tüm stilleri içeren CSS kodu\",\n  \"js\": \"Tüm etkileşimleri içeren Vanilla JS kodu\"\n}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "82b9e633-484a-43ca-81e8-79383e7974c9",
+      "name": "Message a model",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "gfO1P5SwmhVXmEI4",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// Kodu Hazırla — Gemini yanıtını ayrıştırır, önizleme paketini\n// oluşturur ve dosyanın kaydedileceği yolu belirler.\n// ============================================================\n\n// Üretilen dosyaların kaydedileceği klasör (baslat.bat ile aynı olmalı)\nconst OUTPUT_DIR = \"C:/Users/LOQ/Desktop/içerik yönetim sistemleri/n8n otomasyon/uretilen-projeler\";\n\nconst raw = $input.first().json;\n\n// Gemini düğümü yanıtı farklı biçimlerde döndürebiliyor; hepsini yakala\nlet candidate =\n  raw.content?.parts?.[0]?.text ??\n  raw.message?.content ??\n  raw.text ??\n  raw.response ??\n  raw.output ??\n  raw;\n\nfunction tryParse(value) {\n  if (value && typeof value === \"object\") return value;\n  if (typeof value !== \"string\") return null;\n  let text = value.replace(/```json/gi, \"\").replace(/```/g, \"\").trim();\n  try {\n    return JSON.parse(text);\n  } catch (e) {\n    // Metnin içindeki ilk { ile son } arasını dene\n    const start = text.indexOf(\"{\");\n    const end = text.lastIndexOf(\"}\");\n    if (start !== -1 && end > start) {\n      try {\n        return JSON.parse(text.slice(start, end + 1));\n      } catch (e2) {}\n    }\n  }\n  return null;\n}\n\nconst parsed = tryParse(candidate);\n\nif (!parsed || (!parsed.html && !parsed.css && !parsed.js)) {\n  return [{\n    json: {\n      success: false,\n      error: \"Yapay zekanın yanıtı okunamadı. Lütfen isteği biraz farklı yazıp tekrar deneyin.\",\n      raw_preview: String(typeof candidate === \"string\" ? candidate : JSON.stringify(candidate)).slice(0, 500)\n    }\n  }];\n}\n\nconst html = String(parsed.html || \"\").trim();\nconst css = String(parsed.css || \"\").trim();\nconst js = String(parsed.js || \"\").trim();\nconst summary = String(parsed.summary || \"Arayüz hazırlandı.\").trim();\n\n// Script etiketinin erken kapanmasını önle\nconst safeJs = js.replace(/<\\/script>/gi, \"<\\\\/script>\");\n\nconst full_bundle = `<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>${summary.replace(/[<>]/g, \"\").slice(0, 60)}</title>\n  <style>\n${css}\n  </style>\n</head>\n<body>\n${html}\n  <script>\n${safeJs}\n  </script>\n</body>\n</html>`;\n\nconst stamp = $now.toFormat(\"yyyyMMdd-HHmmss\");\nconst file_name = `proje-${stamp}.html`;\n\nreturn [{\n  json: {\n    success: true,\n    summary,\n    html,\n    css,\n    js,\n    full_bundle,\n    file_name,\n    file_path: `${OUTPUT_DIR}/${file_name}`,\n    created_at: $now.toISO()\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        0
+      ],
+      "id": "f5238f51-b68d-4f4c-85fa-6222bea8ea12",
+      "name": "Kodu Hazırla"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9311b268-d27b-4fb7-87fd-b0e955ff4554",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        0
+      ],
+      "id": "cb9687be-bbe8-4e9e-a21b-ec7ad93188ae",
+      "name": "Başarılı mı?"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "full_bundle",
+        "options": {
+          "fileName": "={{ $json.file_name }}"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        -100
+      ],
+      "id": "38dc03e2-842e-44eb-8952-b86a6dede082",
+      "name": "Dosyaya Dönüştür",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Kodu Hazırla').item.json.file_path }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        -100
+      ],
+      "id": "d3a38b83-3b2a-4e49-a0f5-ccd8a04a67f2",
+      "name": "Diske Kaydet",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ Object.assign({}, $('Kodu Hazırla').item.json, { file_saved: !$json.error, file_error: $json.error || null }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1408,
+        -100
+      ],
+      "id": "283fd9be-fd18-4bd2-a2e7-af678f97d762",
+      "name": "Yanıt Gönder"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        120
+      ],
+      "id": "6610fc26-cb18-430f-bfa7-1a21a75191bb",
+      "name": "Hata Yanıtı"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Kodu Hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kodu Hazırla": {
+      "main": [
+        [
+          {
+            "node": "Başarılı mı?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Başarılı mı?": {
+      "main": [
+        [
+          {
+            "node": "Dosyaya Dönüştür",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hata Yanıtı",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dosyaya Dönüştür": {
+      "main": [
+        [
+          {
+            "node": "Diske Kaydet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diske Kaydet": {
+      "main": [
+        [
+          {
+            "node": "Yanıt Gönder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
